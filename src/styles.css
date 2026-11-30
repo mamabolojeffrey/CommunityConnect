@@ -140,6 +140,23 @@ textarea { resize: vertical; line-height: 1.6; }
 .detail-description { font-size: 13px; line-height: 1.8; color: #526158; margin: 25px 0; white-space: pre-wrap; }
 .detail-location { padding: 14px; border-radius: 8px; background: #f4f7f3; font-size: 11px; }
 .detail-location p { margin: 7px 0 0; color: var(--muted); }
+.report-map { height: 360px; width: 100%; border: 1px solid var(--line); border-radius: 10px; z-index: 0; }
+.location-picker { height: 300px; margin-top: 10px; }
+.map-heading { margin: 25px 0 12px; font-size: 18px; }
+.map-instructions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; color: var(--muted); font-size: 12px; }
+.nearby-reports { display: grid; gap: 8px; padding: 14px; border: 1px solid #dce9df; border-radius: 9px; background: #edf4ee; font-size: 12px; }
+.nearby-reports p { margin: 0; color: var(--muted); }
+.nearby-reports a { color: var(--green); font-weight: 700; }
+.report-discussion { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line); }
+.report-discussion h3 { margin-top: 0; }
+.comment-form { display: grid; gap: 10px; margin: 20px 0; }
+.comment-form label { font-size: 12px; font-weight: 700; }
+.comment-form textarea { width: 100%; resize: vertical; }
+.comment-form .button { justify-self: start; }
+.comment-list { list-style: none; padding: 0; margin: 18px 0 0; }
+.comment-list li { padding: 14px 0; border-top: 1px solid var(--line); }
+.comment-list li strong { margin-right: 10px; font-size: 12px; }
+.comment-list li p { margin: 8px 0 0; font-size: 13px; white-space: pre-wrap; }
 .detail-content h3 { font-size: 15px; margin-top: 28px; }
 .progress-list { display: flex; justify-content: space-between; gap: 8px; margin-top: 20px; }
 .progress-step { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #9aa59d; font-size: 10px; text-align: center; flex: 1; }

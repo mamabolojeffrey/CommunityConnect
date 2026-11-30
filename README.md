@@ -83,8 +83,11 @@ firebase deploy --only firestore:rules,storage
 
 - Resident registration and login
 - Resident dashboard
-- Create a report with a photo and location
+- Create a report with a photo and map pin
 - Browse and search community reports
+- View reports on an interactive map
+- See nearby reports in the same category before submitting
+- Support a report and add comments
 - Filter reports by category and status
 - View report details and status history
 - View your own reports
@@ -94,12 +97,9 @@ firebase deploy --only firestore:rules,storage
 ## 7. Notes and limitations
 
 - This is a starter project. Test it with non-sensitive test data before using it publicly.
-- The location field is currently entered as text. A map and automatic location selection can be added later.
+- Maps use OpenStreetMap tiles and need an internet connection. Choose a report location by clicking the map or using your browser's location permission.
 - The app does not automatically send reports to a municipality. It helps residents submit and track reports within this platform.
 - Public report visibility is available to signed-in users only in the current security rules.
 - Firebase Storage and Firestore may require billing setup depending on your Firebase project and current plan.
 - For a production system, consider adding email verification, abuse reporting, moderation, stronger validation and a secure administrator provisioning process.
 - Do not put private service-account keys in this React project. Only Firebase web-app configuration belongs in `.env`.
-=======
-# CommunityConnect
->>>>>>> 55c73ef0d38b73ccf4cc2b8fed7f25b7e097a611

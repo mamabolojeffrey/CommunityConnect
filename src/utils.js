@@ -9,6 +9,17 @@ export const categories = [
 
 export const statuses = ["Submitted", "Under review", "In progress", "Resolved"];
 
+export function distanceInMeters(first, second) {
+  const radians = (degrees) => (degrees * Math.PI) / 180;
+  const latDifference = radians(second.latitude - first.latitude);
+  const lonDifference = radians(second.longitude - first.longitude);
+  const value = Math.sin(latDifference / 2) ** 2
+    + Math.cos(radians(first.latitude))
+    * Math.cos(radians(second.latitude))
+    * Math.sin(lonDifference / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
 export function formatDate(value) {
   if (!value) return "Date unavailable";
   const date = value.toDate ? value.toDate() : new Date(value);

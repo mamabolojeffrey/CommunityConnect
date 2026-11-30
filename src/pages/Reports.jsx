@@ -5,6 +5,7 @@ import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { useEffect } from "react";
 import { db } from "../firebase";
 import ReportCard from "../components/ReportCard";
+import ReportMap from "../components/ReportMap";
 
 export default function Reports() {
   const [reports, setReports] = useState([]);
@@ -36,7 +37,13 @@ export default function Reports() {
         <select value={category} onChange={(e) => setCategory(e.target.value)}><option>All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select>
         <select value={status} onChange={(e) => setStatus(e.target.value)}><option>All statuses</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select>
       </div>
-      {loading ? <p className="muted">Loading reports...</p> : filtered.length ? <div className="report-grid">{filtered.map((report) => <ReportCard key={report.id} report={report} />)}</div> : <div className="empty-state"><h3>No matching reports</h3><p>Try changing your search or filters.</p></div>}
+      {loading ? <p className="muted">Loading reports...</p> : (
+        <>
+          <h2 className="map-heading">Reports on the map</h2>
+          <ReportMap reports={filtered} />
+          {filtered.length ? <div className="report-grid">{filtered.map((report) => <ReportCard key={report.id} report={report} />)}</div> : <div className="empty-state"><h3>No matching reports</h3><p>Try changing your search or filters.</p></div>}
+        </>
+      )}
     </div>
   );
 }

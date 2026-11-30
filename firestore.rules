@@ -24,7 +24,20 @@ service cloud.firestore {
         && request.resource.data.category in ["Pothole", "Water leak", "Broken streetlight", "Illegal dumping", "Damaged infrastructure", "Other"]
         && request.resource.data.status in ["Submitted", "Under review", "In progress", "Resolved"]
         && request.resource.data.imageUrl is string
-        && request.resource.data.userName is string;
+        && request.resource.data.userName is string
+        && (
+          (!('latitude' in request.resource.data) && !('longitude' in request.resource.data))
+          || (
+            'latitude' in request.resource.data
+            && 'longitude' in request.resource.data
+            && request.resource.data.latitude is number
+            && request.resource.data.latitude >= -90
+            && request.resource.data.latitude <= 90
+            && request.resource.data.longitude is number
+            && request.resource.data.longitude >= -180
+            && request.resource.data.longitude <= 180
+          )
+        );
     }
 
     match /users/{userId} {
@@ -41,6 +54,8 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn()
         && validReport()
+        && 'latitude' in request.resource.data
+        && 'longitude' in request.resource.data
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == "Submitted";
       allow update: if (isAdmin() && validReport()) ||
@@ -49,6 +64,30 @@ service cloud.firestore {
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status);
       allow delete: if isAdmin();
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(["text", "userId", "userName", "createdAt"])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.createdAt is timestamp;
+        allow update, delete: if false;
+      }
+
+      match /supports/{userId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(["userId", "createdAt"])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.createdAt is timestamp;
+        allow delete: if signedIn() && request.auth.uid == userId;
+        allow update: if false;
+      }
     }
   }
 }
