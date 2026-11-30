@@ -1,6 +1,30 @@
 # Community Connect
 
-Community Connect is a web application built with React and Firebase. It allows residents to report problems in their communities and track the progress of their reports.
+Community Connect is a website built with React and Firebase. It helps residents report local problems, share their location and follow report progress.
+
+## The Problem
+
+Residents may see potholes, water leaks, broken streetlights, illegal dumping, or other local problems but may not know how to report them or track what happens next. Important information like the exact location or a photograph can also be missed. People may report the same problem without knowing that it has already been shared.
+
+This matters because local problems can affect safety, access, health, and everyday life. Community administrators also need clear information to understand what needs attention.
+
+## The Solution
+
+Residents can create an account and submit a report with a description, category, map location, and optional photograph. They can browse reports, view and delete their own submissions, comment, and show support. The app can suggest similar reports nearby, helping people check for possible duplicates.
+
+Administrators can review reports, update their status, delete reports, and assign or remove admin access for other users. Reports and account information are stored in Firebase.
+
+A shared website and map were chosen so residents can submit and find reports in one place. The map shows where a problem is, while photos and descriptions add detail. Nearby suggestions and comments help people coordinate without preventing a new report when needed.
+
+## Feedback and Testing
+
+The app's features were shaped by requests made during development, including maps, nearby report suggestions, comments and support, deleting one's own reports, location-based address entry, and admin role management. The report form and map were checked in the browser, and the production build completed successfully. The project owner later confirmed that the app was working.
+
+No formal interviews or community-wide survey have been carried out. These checks and requests are useful early feedback, but more testing with local residents and administrators is needed to understand how well the app meets their needs.
+
+## Next Steps
+
+With more time, the next steps would be to ask residents and administrators to test the app, improve it based on their feedback, and add notifications when report statuses change. I would also strengthen moderation and spam protection, test on more phones and internet connections, and move photos to a storage service designed for images as usage grows.
 
 ## Requirements
 - Node.js (version 18 or later)
@@ -53,7 +77,7 @@ New accounts are automatically registered as residents. The first admin must be 
 - Admin dashboard to update statuses and delete reports
 - Responsive layout for phones and computers
 
-## 7. Notes and limitations
+## Notes and limitations
 
 - This is a starter project. Test it with non-sensitive test data before using it publicly.
 - Reports can be pinned on an OpenStreetMap map, and device location can fill the address when available.
