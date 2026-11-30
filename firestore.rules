@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    function validReport() {
+      return request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.location is string
+        && request.resource.data.location.size() > 0
+        && request.resource.data.location.size() <= 200
+        && request.resource.data.category is string
+        && request.resource.data.category in ["Pothole", "Water leak", "Broken streetlight", "Illegal dumping", "Damaged infrastructure", "Other"]
+        && request.resource.data.status in ["Submitted", "Under review", "In progress", "Resolved"]
+        && request.resource.data.imageUrl is string
+        && request.resource.data.userName is string;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.role == "resident";
+      allow update: if isAdmin() ||
+        (signedIn() && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && validReport()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == "Submitted";
+      allow update: if (isAdmin() && validReport()) ||
+        (signedIn() && resource.data.userId == request.auth.uid
+          && validReport()
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.status == resource.data.status);
+      allow delete: if isAdmin();
+    }
+  }
+}
