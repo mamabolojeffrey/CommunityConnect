@@ -1,11 +1,82 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { addDoc, collection, onSnapshot, serverTimestamp } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
-import { db, storage } from "../firebase";
+import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { categories, distanceInMeters } from "../utils";
 import { LocationPicker } from "../components/ReportMap";
+
+const MAX_PHOTO_DATA_URL_LENGTH = 750_000;
+
+async function getAddress(latitude, longitude) {
+  const params = new URLSearchParams({
+    format: "jsonv2",
+    lat: latitude,
+    lon: longitude,
+    addressdetails: "1",
+    zoom: "18"
+  });
+  const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
+  if (!response.ok) throw new Error("Address lookup failed.");
+
+  const result = await response.json();
+  const address = result.address || {};
+  const parts = [
+    [address.house_number, address.road].filter(Boolean).join(" "),
+    address.suburb || address.neighbourhood,
+    address.city || address.town || address.village,
+    address.postcode
+  ].filter(Boolean);
+
+  return (parts.length ? [...new Set(parts)].join(", ") : result.display_name || "").slice(0, 200);
+}
+
+async function compressPhoto(image) {
+  const bitmap = await createImageBitmap(image);
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("Could not prepare the photo.");
+  }
+
+  let compressed;
+  for (const maxDimension of [1200, 1000, 800, 600]) {
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    for (const quality of [0.7, 0.55, 0.4]) {
+      compressed = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => blob ? resolve(blob) : reject(new Error("Could not compress the photo.")),
+          "image/jpeg",
+          quality
+        );
+      });
+      if (Math.ceil(compressed.size / 3) * 4 + 23 <= MAX_PHOTO_DATA_URL_LENGTH) break;
+    }
+    if (Math.ceil(compressed.size / 3) * 4 + 23 <= MAX_PHOTO_DATA_URL_LENGTH) break;
+  }
+  bitmap.close();
+
+  if (!compressed || Math.ceil(compressed.size / 3) * 4 + 23 > MAX_PHOTO_DATA_URL_LENGTH) {
+    throw new Error("This photo is too large to save in Firestore. Choose a smaller image.");
+  }
+
+  const imageUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string"
+      ? resolve(reader.result)
+      : reject(new Error("Could not read the compressed photo."));
+    reader.onerror = () => reject(new Error("Could not read the compressed photo."));
+    reader.readAsDataURL(compressed);
+  });
+  return imageUrl;
+}
 
 export default function CreateReport() {
   const { user, profile } = useAuth();
@@ -20,6 +91,7 @@ export default function CreateReport() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitStage, setSubmitStage] = useState("");
+  const [findingLocation, setFindingLocation] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "reports"), (snapshot) => {
@@ -45,6 +117,39 @@ export default function CreateReport() {
       .slice(0, 3);
   }, [reports, coordinates, category]);
 
+  async function useMyLocation() {
+    setError("");
+    if (!navigator.geolocation) {
+      setError("Your browser does not support location access.");
+      return;
+    }
+
+    setFindingLocation(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      const selectedCoordinates = { latitude: coords.latitude, longitude: coords.longitude };
+      setCoordinates(selectedCoordinates);
+      try {
+        const address = await getAddress(coords.latitude, coords.longitude);
+        if (address) {
+          setLocation(address);
+        } else {
+          setError("Could not find a street address for this location. You can enter it manually.");
+        }
+      } catch (lookupError) {
+        console.error("Could not find address for location:", lookupError);
+        setError("Your location was pinned, but its address could not be found. Enter the address manually.");
+      } finally {
+        setFindingLocation(false);
+      }
+    }, (locationError) => {
+      console.error("Could not get device location:", locationError);
+      setError(locationError.code === locationError.PERMISSION_DENIED
+        ? "Allow location access in your browser, then try again."
+        : "Could not get your location. You can still pin it on the map.");
+      setFindingLocation(false);
+    }, { enableHighAccuracy: true, timeout: 15_000 });
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
@@ -60,48 +165,14 @@ export default function CreateReport() {
       setError("The image must be smaller than 5 MB.");
       return;
     }
-
     setBusy(true);
     setError("");
-    setSubmitStage(image ? "Uploading photo..." : "Saving report...");
+    setSubmitStage(image ? "Preparing photo..." : "Saving report...");
     try {
       let imageUrl = "";
-      let photoWarning = "";
       if (image) {
-        setSubmitStage("Uploading photo...");
-        try {
-          const safeFileName = image.name.replace(/[^\w.-]/g, "_");
-          const imageRef = ref(storage, `report-images/${user.uid}/${Date.now()}-${safeFileName}`);
-          const uploadTask = uploadBytesResumable(imageRef, image);
-          let timeoutId;
-          let uploadResult;
-
-          try {
-            const timeout = new Promise((_, reject) => {
-              timeoutId = window.setTimeout(() => {
-                uploadTask.cancel();
-                reject(Object.assign(new Error("Photo upload timed out."), { code: "storage/timeout" }));
-              }, 20_000);
-            });
-            uploadResult = await Promise.race([uploadTask, timeout]);
-          } finally {
-            window.clearTimeout(timeoutId);
-          }
-
-          imageUrl = await getDownloadURL(uploadResult.ref);
-        } catch (uploadError) {
-          console.error("Report photo upload failed:", uploadError);
-          const code = uploadError?.code;
-          if (code === "storage/unauthorized") {
-            photoWarning = "Storage rules rejected the photo. Deploy storage.rules and try again.";
-          } else if (code === "storage/bucket-not-found") {
-            photoWarning = "The configured Firebase Storage bucket was not found. Check the bucket name in Firebase project settings.";
-          } else if (code === "storage/timeout") {
-            photoWarning = "Photo upload timed out. Check that Storage is enabled and its bucket is configured correctly.";
-          } else {
-            photoWarning = `Photo upload failed${code ? ` (${code})` : ""}. Check Firebase Storage setup and rules.`;
-          }
-        }
+        setSubmitStage("Preparing photo...");
+        imageUrl = await compressPhoto(image);
       }
 
       setSubmitStage("Saving report...");
@@ -120,15 +191,13 @@ export default function CreateReport() {
         updatedAt: serverTimestamp(),
         statusHistory: [{ status: "Submitted", date: new Date().toISOString() }]
       });
-      navigate("/my-reports", {
-        state: { notice: photoWarning ? `Report submitted without its photo. ${photoWarning}` : "" }
-      });
+      navigate("/my-reports");
     } catch (err) {
       console.error("Report submission failed:", err);
       if (err?.code === "permission-denied") {
         setError("Firestore rejected this report. Deploy firestore.rules and confirm your account has a user profile.");
       } else {
-        setError(`Your report could not be submitted${err?.code ? ` (${err.code})` : ""}. Check Firebase and try again.`);
+        setError(err?.message || `Your report could not be submitted${err?.code ? ` (${err.code})` : ""}. Check Firebase and try again.`);
       }
     } finally {
       setBusy(false);
@@ -148,16 +217,9 @@ export default function CreateReport() {
         <div>
           <div className="map-instructions">
             <p>Click the map to pin the report location.</p>
-            <button type="button" className="text-button" onClick={() => {
-              if (!navigator.geolocation) {
-                setError("Your browser does not support location access.");
-                return;
-              }
-              navigator.geolocation.getCurrentPosition(
-                ({ coords }) => setCoordinates({ latitude: coords.latitude, longitude: coords.longitude }),
-                () => setError("Could not get your location. You can still pin it on the map.")
-              );
-            }}>Use my location</button>
+            <button type="button" className="text-button" onClick={useMyLocation} disabled={findingLocation || busy}>
+              {findingLocation ? "Finding address..." : "Use my location"}
+            </button>
           </div>
           <LocationPicker location={coordinates} onSelect={setCoordinates} />
           {coordinates && <p className="muted small">Pinned: {coordinates.latitude.toFixed(5)}, {coordinates.longitude.toFixed(5)}</p>}

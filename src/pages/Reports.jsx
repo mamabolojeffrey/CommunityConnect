@@ -6,8 +6,10 @@ import { useEffect } from "react";
 import { db } from "../firebase";
 import ReportCard from "../components/ReportCard";
 import ReportMap from "../components/ReportMap";
+import { useAuth } from "../context/AuthContext";
 
 export default function Reports() {
+  const { user } = useAuth();
   const [reports, setReports] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All categories");
@@ -41,7 +43,7 @@ export default function Reports() {
         <>
           <h2 className="map-heading">Reports on the map</h2>
           <ReportMap reports={filtered} />
-          {filtered.length ? <div className="report-grid">{filtered.map((report) => <ReportCard key={report.id} report={report} />)}</div> : <div className="empty-state"><h3>No matching reports</h3><p>Try changing your search or filters.</p></div>}
+          {filtered.length ? <div className="report-grid">{filtered.map((report) => <ReportCard key={report.id} report={report} isOwnReport={report.userId === user?.uid} />)}</div> : <div className="empty-state"><h3>No matching reports</h3><p>Try changing your search or filters.</p></div>}
         </>
       )}
     </div>

@@ -1,19 +1,41 @@
 import { useEffect, useState } from "react";
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
+import { useAuth } from "../context/AuthContext";
 import { formatDate, statuses } from "../utils";
 
 export default function AdminDashboard() {
+  const { user } = useAuth();
   const [reports, setReports] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [userError, setUserError] = useState("");
+  const [updatingUserId, setUpdatingUserId] = useState("");
 
   useEffect(() => {
     const unsubscribe = onSnapshot(query(collection(db, "reports"), orderBy("createdAt", "desc")), (snapshot) => {
       setReports(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
       setLoading(false);
-    }, () => setLoading(false));
-    return unsubscribe;
+    }, (loadError) => {
+      console.error("Could not load reports:", loadError);
+      setLoading(false);
+      setError("Could not load reports. Check your Firestore rules and connection.");
+    });
+    const unsubscribeUsers = onSnapshot(collection(db, "users"), (snapshot) => {
+      setUsers(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setUsersLoading(false);
+    }, (loadError) => {
+      console.error("Could not load users:", loadError);
+      setUsersLoading(false);
+      setUserError("Could not load users. Check that the admin user-read rule is published.");
+    });
+    return () => {
+      unsubscribe();
+      unsubscribeUsers();
+    };
   }, []);
 
   async function changeStatus(report, status) {
@@ -23,7 +45,26 @@ export default function AdminDashboard() {
       setMessage("Report status updated.");
     } catch (error) {
       console.error(error);
-      setMessage("Could not update this report. Check your Firestore rules.");
+      setError("Could not update this report. Check your Firestore rules.");
+    }
+  }
+
+  async function changeUserRole(account, role) {
+    if (account.id === user.uid || account.role === role) return;
+    const action = role === "admin" ? "make this user an admin" : "remove this user's admin role";
+    if (!window.confirm(`Are you sure you want to ${action}?`)) return;
+
+    setUpdatingUserId(account.id);
+    setUserError("");
+    setMessage("");
+    try {
+      await updateDoc(doc(db, "users", account.id), { role });
+      setMessage(`${account.fullName || account.email || "User"} is now ${role === "admin" ? "an admin" : "a resident"}.`);
+    } catch (updateError) {
+      console.error("Could not change user role:", updateError);
+      setUserError("Could not change this user's role. Check your Firestore rules and try again.");
+    } finally {
+      setUpdatingUserId("");
     }
   }
 
@@ -34,7 +75,7 @@ export default function AdminDashboard() {
       setMessage("Report deleted.");
     } catch (error) {
       console.error(error);
-      setMessage("Could not delete this report.");
+      setError("Could not delete this report.");
     }
   }
 
@@ -50,6 +91,39 @@ export default function AdminDashboard() {
         <div className="stat-card"><span>Resolved</span><strong>{count("Resolved")}</strong></div>
       </div>
       {message && <div className="alert success">{message}</div>}
+      {error && <div className="alert error" role="alert">{error}</div>}
+      <div className="section-title-row"><div><h2>Manage users</h2><p className="muted">Assign admin access to registered users. You cannot change your own role here.</p></div></div>
+      {userError && <div className="alert error" role="alert">{userError}</div>}
+      {usersLoading ? <p className="muted">Loading users...</p> : (
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Access</th></tr></thead>
+            <tbody>
+              {users.map((account) => (
+                <tr key={account.id}>
+                  <td><strong>{account.fullName || "Unnamed user"}</strong>{account.id === user.uid && <small>You</small>}</td>
+                  <td>{account.email || "—"}</td>
+                  <td>{account.role === "admin" ? "Admin" : "Resident"}</td>
+                  <td>
+                    {account.id === user.uid ? <span className="muted small">Your account</span> : (
+                      <select
+                        aria-label={`Role for ${account.fullName || account.email || "user"}`}
+                        value={account.role === "admin" ? "admin" : "resident"}
+                        disabled={updatingUserId === account.id}
+                        onChange={(event) => changeUserRole(account, event.target.value)}
+                      >
+                        <option value="resident">Resident</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!users.length && <tr><td colSpan="4">No users found.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="section-title-row"><div><h2>Manage reports</h2><p className="muted">Change a report's status as work progresses.</p></div></div>
       {loading ? <p className="muted">Loading...</p> : (
         <div className="admin-table-wrap">

@@ -30,34 +30,35 @@ Open the local link shown in your terminal.
 1. Create a project in [Firebase Console](https://console.firebase.google.com/).
 2. Add a Web App and copy its configuration into `.env`.
 3. Enable Email/Password Authentication.
-4. Set up Firestore and Firebase Storage.
-5. Add the rules from `firestore.rules` and `storage.rules`.
+4. Set up Firestore and publish the rules from `firestore.rules` to the same Firebase project used by the app. The local rules file does not take effect until published.
+
+## Report Photos
+
+Report photos are resized and progressively compressed in the browser, then saved as a data URL in the Firestore report document. The original selected file must be 5 MB or smaller, and the compressed photo is limited to 750 KB to leave room for report data below Firestore's 1 MiB document limit. Deleting the report also deletes the photo with it.
 
 ## Admin Account
 
-New accounts are automatically registered as residents. To make an account an admin, open its document in the Firestore `users` collection and change the `role` field to `admin`.
+New accounts are automatically registered as residents. The first admin must be set up by changing their `role` field to `admin` in the Firestore `users` collection. After that, admins can assign or remove admin access for other users from the **Manage users** section of the admin dashboard. Admins cannot change their own role in the app.
 
 ## Features
 
 - Resident registration and login
 - Resident dashboard
-- Create a report with a photo and location
+- Create a report with a Firestore-stored photo and map location
 - Browse and search community reports
 - Filter reports by category and status
 - View report details and status history
 - View your own reports
+- Delete your own submitted reports
 - Admin dashboard to update statuses and delete reports
 - Responsive layout for phones and computers
 
 ## 7. Notes and limitations
 
 - This is a starter project. Test it with non-sensitive test data before using it publicly.
-- The location field is currently entered as text. A map and automatic location selection can be added later.
+- Reports can be pinned on an OpenStreetMap map, and device location can fill the address when available.
 - The app does not automatically send reports to a municipality. It helps residents submit and track reports within this platform.
 - Public report visibility is available to signed-in users only in the current security rules.
-- Firebase Storage and Firestore may require billing setup depending on your Firebase project and current plan.
+- Firestore has a 1 MiB document limit; report photos are compressed and capped to fit.
 - For a production system, consider adding email verification, abuse reporting, moderation, stronger validation and a secure administrator provisioning process.
 - Do not put private service-account keys in this React project. Only Firebase web-app configuration belongs in `.env`.
-=======
-# CommunityConnect
->>>>>>> 55c73ef0d38b73ccf4cc2b8fed7f25b7e097a611

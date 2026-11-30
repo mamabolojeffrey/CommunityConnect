@@ -97,6 +97,7 @@ nav a.active, nav a:hover { color: var(--green); }
 .report-card-content { padding: 16px; }
 .card-topline { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .category-tag { color: #587661; background: #edf4ee; padding: 5px 8px; border-radius: 5px; font-size: 9px; font-weight: 700; }
+.own-report-tag { color: #315d83; background: #eaf2f8; padding: 5px 8px; border-radius: 5px; font-size: 9px; font-weight: 700; }
 .status { padding: 5px 8px; border-radius: 5px; font-size: 9px; font-weight: 700; background: #f3f0df; color: #8a7534; }
 .status-under-review { background: #edf1fb; color: #536b9a; }
 .status-in-progress { background: #fff0df; color: #a66b27; }

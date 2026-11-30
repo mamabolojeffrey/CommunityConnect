@@ -24,6 +24,7 @@ service cloud.firestore {
         && request.resource.data.category in ["Pothole", "Water leak", "Broken streetlight", "Illegal dumping", "Damaged infrastructure", "Other"]
         && request.resource.data.status in ["Submitted", "Under review", "In progress", "Resolved"]
         && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() <= 800000
         && request.resource.data.userName is string
         && (
           (!('latitude' in request.resource.data) && !('longitude' in request.resource.data))
@@ -44,8 +45,11 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.role == "resident";
-      allow update: if isAdmin() ||
-        (signedIn() && request.auth.uid == userId
+      allow update: if (isAdmin()
+          && request.auth.uid != userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role"])
+          && request.resource.data.role in ["resident", "admin"])
+        || (signedIn() && request.auth.uid == userId
           && request.resource.data.role == resource.data.role);
       allow delete: if isAdmin();
     }
@@ -63,7 +67,8 @@ service cloud.firestore {
           && validReport()
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status);
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() ||
+        (signedIn() && resource.data.userId == request.auth.uid);
 
       match /comments/{commentId} {
         allow read: if signedIn();
