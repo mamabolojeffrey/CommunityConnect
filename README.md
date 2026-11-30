@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Community Connect
 
 A simple React + Firebase application for reporting and tracking community problems.
@@ -99,3 +100,6 @@ firebase deploy --only firestore:rules,storage
 - Firebase Storage and Firestore may require billing setup depending on your Firebase project and current plan.
 - For a production system, consider adding email verification, abuse reporting, moderation, stronger validation and a secure administrator provisioning process.
 - Do not put private service-account keys in this React project. Only Firebase web-app configuration belongs in `.env`.
+=======
+# CommunityConnect
+>>>>>>> 55c73ef0d38b73ccf4cc2b8fed7f25b7e097a611
